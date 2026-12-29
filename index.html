@@ -84,7 +84,7 @@ a{color:var(--mint);text-underline-offset:3px}footer{padding:24px clamp(20px,5vw
 <header class="hero"><div class="eyebrow">TRAINING JOURNAL / 2026</div>
 <h1>Your year<br><mark>in motion.</mark></h1>
 <p>2026 · Garmin activity recap</p>
-<div class="hero-stat"><b>218</b><span>hours recorded</span></div>
+<div class="hero-stat"><b>1,536</b><span>km recorded</span></div>
 </header>
 <section class="media-section" aria-labelledby="media-title">
 <div class="eyebrow">MEMORIES / 2026</div><h2 id="media-title">Moments from the year</h2>
@@ -356,6 +356,52 @@ function build(item, own, next) {
   audio.play().catch(error => {
     if (error.name !== "NotAllowedError") fail(error);
   });
+})();
+</script>
+<script>
+(() => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const elements = Array.from(document.querySelectorAll(".hero-stat b"));
+  const overview = Array.from(document.querySelectorAll("section")).find(section => {
+    const heading = section.querySelector("h2");
+    return heading && heading.textContent.trim() === "The big picture";
+  });
+  if (overview) elements.push(...overview.querySelectorAll(".metric strong"));
+  const counters = elements
+    .map(element => {
+      const node = element.firstChild;
+      if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+      const target = Number(node.nodeValue.replace(/,/g, "").trim());
+      return Number.isFinite(target) ? {element, node, target} : null;
+    })
+    .filter(Boolean);
+  if (!counters.length) return;
+  const byElement = new Map(counters.map(counter => [counter.element, counter]));
+  const formatter = new Intl.NumberFormat("en");
+  const run = ({node, target}) => {
+    const started = performance.now();
+    const frame = now => {
+      const progress = Math.min((now - started) / 2800, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      node.nodeValue = formatter.format(Math.round(target * eased));
+      if (progress < 1) requestAnimationFrame(frame);
+    };
+    node.nodeValue = "0";
+    requestAnimationFrame(frame);
+  };
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const counter = byElement.get(entry.target);
+        if (counter) run(counter);
+        observer.unobserve(entry.target);
+      });
+    }, {threshold: 0.35});
+    counters.forEach(({element}) => observer.observe(element));
+  } else {
+    counters.forEach(run);
+  }
 })();
 </script>
 </body></html>
